@@ -1967,21 +1967,29 @@ def export_pdf(
         pdf.set_font("Helvetica", "B", 9)
         pdf.set_fill_color(240, 243, 250)
         pdf.set_text_color(45, 55, 72)
-        pdf.cell(30, 6.5, "Region", border=1, fill=True)
-        pdf.cell(26, 6.5, "Seen %", border=1, fill=True)
+        pdf.cell(54, 6.5, "Region", border=1, fill=True)
+        pdf.cell(24, 6.5, "Seen %", border=1, fill=True)
         pdf.cell(24, 6.5, "Peak %", border=1, fill=True)
-        pdf.cell(30, 6.5, "Tier", border=1, fill=True)
-        pdf.cell(95, 6.5, "Coordinates (x1,y1,x2,y2)", border=1, fill=True, ln=True)
+        pdf.cell(30, 6.5, "Attention share", border=1, fill=True)
+        pdf.cell(24, 6.5, "Tier", border=1, fill=True)
+        pdf.cell(30, 6.5, "Share vs size", border=1, fill=True, ln=True)
         pdf.set_font("Helvetica", "", 9)
         for r in aoi_results:
             tier = "HIGH" if r["prob"] >= 70 else "MEDIUM" if r["prob"] >= 40 else "LOW"
-            coords = ",".join(map(str, r["box"]))
+            label = str(r["label"])
+            name = f"Region {label}" if len(label) == 1 else label
+            name = _pdf_safe(name)
+            while len(name) > 3 and pdf.get_string_width(name) > 52:
+                name = name[:-2] + "."
+            share = r.get("share")
+            index = r.get("index")
             pdf.set_x(12)
-            pdf.cell(30, 6, f"Region {r['label']}", border=1)
-            pdf.cell(26, 6, f"{r['prob']:.1f}%", border=1)
+            pdf.cell(54, 6, name, border=1)
+            pdf.cell(24, 6, f"{r['prob']:.1f}%", border=1)
             pdf.cell(24, 6, f"{r['peak']:.1f}%", border=1)
-            pdf.cell(30, 6, tier, border=1)
-            pdf.cell(95, 6, coords, border=1, ln=True)
+            pdf.cell(30, 6, f"{share:.1f}%" if isinstance(share, (int, float)) else "-", border=1)
+            pdf.cell(24, 6, tier, border=1)
+            pdf.cell(30, 6, str(index) if isinstance(index, (int, float)) else "-", border=1, ln=True)
         bordered_image_row(aoi_p, pdf.get_y(), 186, max_h_mm=88)
 
     out = pdf.output(dest="S")
@@ -2074,8 +2082,10 @@ _ANALYSIS_NOTES = {
     },
     "aoi": {
         "how": (
-            "Each user-drawn box gets a Seen % (probability a viewer's gaze passes through it) "
-            "and a Peak % (highest salience inside it). Tier is HIGH / MEDIUM / LOW."
+            "Each user-drawn box gets a Seen % (probability a viewer's gaze passes through it), "
+            "a Peak % (highest salience inside it) and an Attention share (part of all predicted "
+            "attention that falls inside it). Share vs size of 100 means attention in line with the "
+            "box's size. Tier is HIGH / MEDIUM / LOW."
         ),
         "good": "Priority zones — logo, CTA, price — score HIGH or at least MEDIUM.",
         "needs_work": (

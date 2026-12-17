@@ -85,6 +85,12 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
             FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
             FOREIGN KEY (creative_id) REFERENCES creatives(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS creative_regions (
+            creative_id TEXT PRIMARY KEY,
+            regions_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (creative_id) REFERENCES creatives(id) ON DELETE CASCADE
+        );
         CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects(owner_email);
         CREATE INDEX IF NOT EXISTS idx_folders_project ON folders(project_id);
         CREATE INDEX IF NOT EXISTS idx_creatives_project ON creatives(project_id);
@@ -561,6 +567,60 @@ def read_overlay(run_id: str, owner_email: str, kind: str) -> bytes | None:
     if not p.is_file():
         return None
     return p.read_bytes()
+
+
+def get_regions(creative_id: str, owner_email: str) -> list[dict] | None:
+    """Saved areas of interest for a creative (fractions of the canvas).
+
+    Returns None when the creative is not the owner's, [] when none are saved.
+    """
+    if not get_creative(creative_id, owner_email):
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT regions_json FROM creative_regions WHERE creative_id = ?",
+            (creative_id,),
+        ).fetchone()
+    if not row:
+        return []
+    try:
+        data = json.loads(row["regions_json"] or "[]")
+    except ValueError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def save_regions(creative_id: str, owner_email: str, regions: list[dict]) -> list[dict] | None:
+    """Replace a creative's regions. Callers validate `regions` first."""
+    creative = get_creative(creative_id, owner_email)
+    if not creative:
+        return None
+    now = _now()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO creative_regions (creative_id, regions_json, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(creative_id) DO UPDATE SET
+                regions_json = excluded.regions_json,
+                updated_at = excluded.updated_at
+            """,
+            (creative_id, json.dumps(regions or []), now),
+        )
+        conn.execute(
+            "UPDATE creatives SET updated_at = ? WHERE id = ?", (now, creative_id)
+        )
+        conn.commit()
+    return regions or []
+
+
+def latest_scorable_run(creative_id: str, owner_email: str) -> dict | None:
+    """Newest run that saved a saliency map (runs before regions existed did not)."""
+    for run in list_runs(creative_id, owner_email):
+        path = (run.get("overlays") or {}).get("saliency")
+        if path and Path(path).is_file():
+            return run
+    return None
 
 
 def library_snapshot(owner_email: str) -> dict:

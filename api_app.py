@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -21,6 +22,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import auth_users as auth
 import project_library as library
+from engine import regions as regions_engine
 from engine.analyze import build_pdf_from_bundle, decode_upload, run_analysis
 
 logger = logging.getLogger("aigaze")
@@ -97,6 +99,32 @@ class ResetRequest(BaseModel):
 class ResetConfirm(BaseModel):
     token: str
     password: str = Field(min_length=8)
+
+
+class RegionsBody(BaseModel):
+    regions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class CompareBody(BaseModel):
+    creativeIds: list[str] = Field(default_factory=list)
+
+
+def _run_overlays(result: dict[str, Any]) -> dict[str, str]:
+    """Overlays to store with a run: the browser images plus the saliency map.
+
+    The saliency map lets regions be scored later without re-running the model.
+    It is popped from `result` so it is never sent back in the JSON response.
+    """
+    overlays = dict(result.get("images") or {})
+    sal = result.pop("_saliency", None)
+    if sal is not None:
+        try:
+            overlays["saliency"] = base64.b64encode(
+                regions_engine.saliency_to_png(sal)
+            ).decode("ascii")
+        except Exception:
+            logger.exception("could not store saliency map")
+    return overlays
 
 
 def _public_user(user: dict | None, email: str | None = None) -> dict[str, Any]:
@@ -399,7 +427,7 @@ async def api_analyze_creative(
             float(meta["confidence"]) if meta.get("confidence") is not None else None
         ),
         meta=meta,
-        overlays_b64=result.get("images") or {},
+        overlays_b64=_run_overlays(result),
     )
 
     token = secrets.token_urlsafe(16)
@@ -472,6 +500,17 @@ def api_run_pdf(run_id: str, request: Request) -> Response:
         for p in (meta.get("gaze") or [])
         if isinstance(p, dict) and "x" in p and "y" in p
     ]
+    aoi_img = None
+    aoi_results = None
+    regions = library.get_regions(run["creativeId"], user["email"]) or []
+    sal = regions_engine.saliency_from_png(
+        library.read_overlay(run_id, user["email"], "saliency")
+    )
+    if regions and sal is not None:
+        scored = regions_engine.score_regions(sal, regions)
+        if scored:
+            aoi_img = regions_engine.draw_regions(original, scored)
+            aoi_results = regions_engine.regions_for_pdf(scored)
     pdf_bytes = build_pdf_from_bundle(
         {
             "original": original,
@@ -480,6 +519,8 @@ def api_run_pdf(run_id: str, request: Request) -> Response:
             "gaze": gaze,
             "gaze_points": gaze_points,
             "report_meta": meta,
+            "aoi_img": aoi_img,
+            "aoi_results": aoi_results,
         }
     )
     if not pdf_bytes:
@@ -488,6 +529,130 @@ def api_run_pdf(run_id: str, request: Request) -> Response:
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="AI_Gaze_Report.pdf"'},
+    )
+
+
+# ── Areas of interest (regions) and side-by-side compare ──────
+
+
+@app.get("/api/creatives/{creative_id}/regions")
+def api_get_regions(creative_id: str, request: Request) -> dict[str, Any]:
+    user = _require_user(request)
+    regions = library.get_regions(creative_id, user["email"])
+    if regions is None:
+        raise HTTPException(status_code=404, detail="Creative not found")
+    return {"regions": regions}
+
+
+@app.put("/api/creatives/{creative_id}/regions")
+def api_put_regions(
+    creative_id: str, body: RegionsBody, request: Request
+) -> dict[str, Any]:
+    user = _require_user(request)
+    try:
+        clean = regions_engine.clean_regions(body.regions)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    saved = library.save_regions(creative_id, user["email"], clean)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Creative not found")
+    return {"regions": saved}
+
+
+@app.get("/api/runs/{run_id}/regions")
+def api_run_regions(run_id: str, request: Request) -> dict[str, Any]:
+    """Score the creative's saved regions on this run. Never re-runs the model."""
+    user = _require_user(request)
+    run = library.get_run(run_id, user["email"])
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+    regions = library.get_regions(run["creativeId"], user["email"]) or []
+    sal = regions_engine.saliency_from_png(
+        library.read_overlay(run_id, user["email"], "saliency")
+    )
+    if sal is None:
+        return {
+            "available": False,
+            "reason": "This run was made before regions existed. Re-analyse to score regions.",
+            "regions": regions,
+        }
+    return {"available": True, "regions": regions_engine.score_regions(sal, regions)}
+
+
+def _build_compare(creative_ids: list[str], email: str) -> tuple[dict[str, Any], dict[str, str]]:
+    """Compare 2-4 creatives on their latest scorable runs. Returns (compare, runIds)."""
+    ids = list(dict.fromkeys((i or "").strip() for i in creative_ids if (i or "").strip()))
+    if not 2 <= len(ids) <= regions_engine.MAX_VARIANTS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Pick 2 to {regions_engine.MAX_VARIANTS} creatives to compare",
+        )
+    variants: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for cid in ids:
+        creative = library.get_creative(cid, email)
+        if not creative:
+            raise HTTPException(status_code=404, detail="Creative not found")
+        run = library.latest_scorable_run(cid, email)
+        sal = (
+            regions_engine.saliency_from_png(library.read_overlay(run["id"], email, "saliency"))
+            if run
+            else None
+        )
+        if run is None or sal is None:
+            missing.append(creative["name"])
+            continue
+        clarity = ((run.get("meta") or {}).get("clarity") or {}).get("score")
+        variants.append(
+            {
+                "id": cid,
+                "name": creative["name"],
+                "runId": run["id"],
+                "clarity": float(clarity) if isinstance(clarity, (int, float)) else None,
+                "regions": regions_engine.score_regions(
+                    sal, library.get_regions(cid, email) or []
+                ),
+            }
+        )
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail="Analyse these first, then compare: " + ", ".join(missing),
+        )
+    return regions_engine.build_compare(variants), {v["id"]: v["runId"] for v in variants}
+
+
+@app.post("/api/compare")
+def api_compare(body: CompareBody, request: Request) -> dict[str, Any]:
+    user = _require_user(request)
+    compare, _ = _build_compare(body.creativeIds, user["email"])
+    return compare
+
+
+@app.get("/api/compare/report.pdf")
+def api_compare_pdf(ids: str, request: Request) -> Response:
+    import cv2
+    import numpy as np
+
+    user = _require_user(request)
+    compare, run_ids = _build_compare(ids.split(","), user["email"])
+    images: dict[str, Any] = {}
+    for v in compare["variants"]:
+        raw = library.read_overlay(run_ids[v["id"]], user["email"], "heatmap")
+        if not raw:
+            continue
+        bgr = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if bgr is None:
+            continue
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        images[v["id"]] = regions_engine.draw_regions(rgb, v.get("regions") or [])
+    pdf_bytes = regions_engine.export_compare_pdf(compare, images)
+    if not pdf_bytes:
+        raise HTTPException(status_code=500, detail="PDF generation unavailable")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="AI_Gaze_Compare.pdf"'},
     )
 
 
@@ -615,6 +780,7 @@ async def analyze(
         height=h,
     )
     meta = result.get("meta") or {}
+    overlays = _run_overlays(result)
     run = None
     if creative:
         run = library.save_analysis_run(
@@ -628,7 +794,7 @@ async def analyze(
                 else None
             ),
             meta=meta,
-            overlays_b64=result.get("images") or {},
+            overlays_b64=overlays,
         )
 
     token = secrets.token_urlsafe(16)
