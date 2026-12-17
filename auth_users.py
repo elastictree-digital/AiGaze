@@ -2,7 +2,7 @@
 
 Matches Elastic Tree studio auth used by DataWiz / QualView / TScribe:
 - email + password register / sign-in / forgot-password
-- shared pilot admin (admin@elastictree.com / elastic2026) always available
+- optional shared pilot admin, only when ET_ADMIN_PASSWORD is set on the server
 """
 
 from __future__ import annotations
@@ -21,7 +21,8 @@ from pathlib import Path
 _DATA_DIR = Path(os.environ.get("AIGAZE_DATA_DIR", Path(__file__).resolve().parent / ".data"))
 _DB_PATH = _DATA_DIR / "users.sqlite"
 
-# Shared Elastic Tree pilot admin — same credentials across ET studio apps.
+# Optional shared Elastic Tree pilot admin. It exists only when a password is
+# set in the environment; there is deliberately no built-in default.
 SHARED_ADMIN_EMAIL = (
     os.environ.get("ET_ADMIN_EMAIL") or "admin@elastictree.com"
 ).strip().lower()
@@ -40,11 +41,19 @@ def is_et_employee_email(email: str | None) -> bool:
 
 
 def shared_admin_password() -> str:
+    """Empty string means the shared admin login is switched off."""
     return (
         os.environ.get("ET_ADMIN_PASSWORD")
         or os.environ.get("AIGAZE_ACCESS_PASSWORD")
-        or "elastic2026"
+        or ""
     ).strip()
+
+
+def is_verified_employee(user: dict | None) -> bool:
+    """Staff perks need a company address that its owner has proved they hold."""
+    if not user:
+        return False
+    return bool(user.get("email_verified_at")) and is_et_employee_email(user.get("email"))
 
 
 def _connect() -> sqlite3.Connection:
@@ -85,6 +94,8 @@ def _ensure_user_columns(conn: sqlite3.Connection) -> None:
         ("billing_period", "TEXT"),
         ("last_txn_id", "TEXT"),
         ("last_sku", "TEXT"),
+        # Set when the address is proven: central SSO bridge or an emailed reset link.
+        ("email_verified_at", "TEXT"),
     ):
         if name not in cols:
             conn.execute(f"ALTER TABLE users ADD COLUMN {name} {decl}")
@@ -103,7 +114,8 @@ def get_user_by_email(email: str) -> dict | None:
         row = conn.execute(
             """
             SELECT id, email, password_hash, plan, analyses_quota, analyses_used,
-                   period_ends_at, billing_period, last_txn_id, last_sku
+                   period_ends_at, billing_period, last_txn_id, last_sku,
+                   email_verified_at
             FROM users WHERE email = ?
             """,
             (normalized,),
@@ -121,6 +133,7 @@ def get_user_by_email(email: str) -> dict | None:
         "billing_period": row["billing_period"],
         "last_txn_id": row["last_txn_id"],
         "last_sku": row["last_sku"],
+        "email_verified_at": row["email_verified_at"],
     }
 
 
@@ -143,7 +156,7 @@ def is_plan_active(user: dict | None) -> bool:
     if not user:
         return False
     email = (user.get("email") or "").strip().lower()
-    if email == SHARED_ADMIN_EMAIL or is_et_employee_email(email):
+    if (email == SHARED_ADMIN_EMAIL and shared_admin_password()) or is_verified_employee(user):
         return True
     plan = (user.get("plan") or "").lower()
     if plan not in PLAN_QUOTAS:
@@ -162,7 +175,11 @@ def can_run_analysis(user: dict | None) -> tuple[bool, str]:
     if not user:
         return False, "Sign in to run analyses."
     email = (user.get("email") or "").strip().lower()
-    if user.get("admin") or email == SHARED_ADMIN_EMAIL or is_et_employee_email(email):
+    if (
+        user.get("admin")
+        or (email == SHARED_ADMIN_EMAIL and shared_admin_password())
+        or is_verified_employee(user)
+    ):
         return True, ""
     if not is_plan_active(user):
         checkout = (
@@ -308,8 +325,12 @@ def create_user(email: str, password: str) -> dict:
     existing = get_user_by_email(normalized)
     if existing:
         if str(existing.get("password_hash") or "").startswith("payu-pending:"):
-            update_password(normalized, password)
-            return {"id": existing["id"], "email": normalized}
+            # A plan was bought for this address. Only the inbox owner may claim
+            # it, so mail them a set-password link instead of taking one here.
+            request_password_reset(normalized)
+            raise ValueError(
+                "A plan is waiting for this email. We've sent a link to set your password."
+            )
         raise ValueError("Account already exists")
     if len(password) < 8:
         raise ValueError("Password must be at least 8 characters")
@@ -325,14 +346,39 @@ def create_user(email: str, password: str) -> dict:
     return {"id": user_id, "email": normalized}
 
 
+def _insert_user(email: str, password_hash: str) -> str:
+    user_id = str(uuid.uuid4())
+    created = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+            (user_id, email, password_hash, created),
+        )
+        conn.commit()
+    return user_id
+
+
+def mark_email_verified(email: str) -> None:
+    normalized = (email or "").strip().lower()
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE email = ?",
+            (datetime.now(timezone.utc).isoformat(), normalized),
+        )
+        conn.commit()
+
+
 def ensure_sso_user(email: str) -> dict:
     """Provision local AI Gaze user from central SSO email."""
     normalized = (email or "").strip().lower()
     if not normalized or "@" not in normalized:
         raise ValueError("Valid email required")
     existing = get_user_by_email(normalized)
-    if not existing:
-        create_user(normalized, f"sso:{uuid.uuid4().hex}")
+    if not existing or str(existing.get("password_hash") or "").startswith("payu-pending:"):
+        if not existing:
+            _insert_user(normalized, hash_password(f"sso:{uuid.uuid4().hex}"))
+    # The central accounts site only bridges addresses its owner has confirmed.
+    mark_email_verified(normalized)
     if is_et_employee_email(normalized):
         apply_paid_subscription(
             email=normalized,
@@ -408,13 +454,16 @@ def authenticate(email: str, password: str) -> dict | None:
                 "analyses_used": user.get("analyses_used"),
                 "period_ends_at": user.get("period_ends_at"),
             }
-    # Soft-launch / admin gate (same across ET studios)
-    if password and password == shared_admin_password():
-        return {
-            "id": "shared-admin",
-            "email": normalized if normalized and "@" in normalized else SHARED_ADMIN_EMAIL,
-            "admin": True,
-        }
+    # Optional shared admin: only for the admin address, only when a password
+    # is configured, and never as a way to sign in as someone else.
+    admin_password = shared_admin_password()
+    if (
+        admin_password
+        and password
+        and normalized in ("", SHARED_ADMIN_EMAIL)
+        and secrets.compare_digest(password.encode("utf-8"), admin_password.encode("utf-8"))
+    ):
+        return {"id": "shared-admin", "email": SHARED_ADMIN_EMAIL, "admin": True}
     return None
 
 
@@ -555,7 +604,11 @@ def request_password_reset(email: str) -> dict:
     if result.get("status") == "error":
         return {"ok": False, "error": "Could not send reset email."}
     if result.get("status") == "simulated":
-        return {**ok, "devResetUrl": reset_url}
+        # Handing the link back skips the inbox check, so only do it on a
+        # developer machine that has asked for it.
+        if (os.environ.get("AIGAZE_DEV_RESET_LINKS") or "").strip() == "1":
+            return {**ok, "devResetUrl": reset_url}
+        return ok
     return ok
 
 
@@ -564,3 +617,5 @@ def reset_password_with_token(token: str, password: str) -> None:
     if not email:
         raise ValueError("This reset link is invalid or has expired.")
     update_password(email, password)
+    # The link was opened from the inbox, so the address is proven.
+    mark_email_verified(email)
