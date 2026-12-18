@@ -1011,7 +1011,10 @@ def estimate_fixation_seconds(gaze_points, total_seconds=3.0):
     if not gaze_points:
         return []
 
-    probs = np.array([max(float(p[2]), 1.0) for p in gaze_points], dtype=np.float32)
+    probs = np.array(
+        [max(float(p[2]) if len(p) > 2 and p[2] is not None else 50.0, 1.0) for p in gaze_points],
+        dtype=np.float32,
+    )
     ranks = np.arange(len(gaze_points), dtype=np.float32)
     rank_decay = np.exp(-0.35 * ranks)
     weights = probs * rank_decay
@@ -1599,9 +1602,13 @@ def _pdf_summarize_findings(meta, gaze_points):
         bullets.append("Clarity is on the lower side; attention may feel busy or fragmented on first glance.")
 
     if gaze_points:
-        gx, gy, gp = gaze_points[0]
-        tier1 = "high" if gp >= 70 else "medium" if gp >= 40 else "low"
-        bullets.append(f"The predicted first fixation is near ({gx}, {gy}) with roughly {gp:.0f}% relative salience ({tier1}).")
+        gx, gy = gaze_points[0][0], gaze_points[0][1]
+        gp = gaze_points[0][2] if len(gaze_points[0]) > 2 else None
+        if gp is None:
+            bullets.append(f"The predicted first fixation is near ({gx}, {gy}).")
+        else:
+            tier1 = "high" if gp >= 70 else "medium" if gp >= 40 else "low"
+            bullets.append(f"The predicted first fixation is near ({gx}, {gy}) with roughly {gp:.0f}% relative salience ({tier1}).")
 
     if dist >= 42:
         bullets.append(
@@ -1897,10 +1904,15 @@ def export_pdf(
     _pdf_note_box(pdf, "gaze")
     fix_secs = estimate_fixation_seconds(gaze_points, total_seconds=3.0)
     seq_lines = []
-    for i, (gx, gy, prob) in enumerate(gaze_points):
-        tier = "HIGH" if prob >= 70 else "MEDIUM" if prob >= 40 else "LOW"
+    for i, pt in enumerate(gaze_points):
+        gx, gy = pt[0], pt[1]
+        prob = pt[2] if len(pt) > 2 else None
         sec = fix_secs[i] if i < len(fix_secs) else 0.0
-        seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {prob:.0f}% ({tier})  |  {sec:.2f}s dwell")
+        if prob is None:
+            seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {sec:.2f}s dwell")
+        else:
+            tier = "HIGH" if prob >= 70 else "MEDIUM" if prob >= 40 else "LOW"
+            seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {prob:.0f}% ({tier})  |  {sec:.2f}s dwell")
     body("Top fixation points in a 3-second window (pixels, origin top-left):\n" + "\n".join(seq_lines))
     bordered_image_row(gaze_p, pdf.get_y(), 186, max_h_mm=100)
 

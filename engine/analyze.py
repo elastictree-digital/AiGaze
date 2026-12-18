@@ -114,6 +114,7 @@ def run_analysis(img_rgb: np.ndarray, *, high_confidence: bool = False) -> dict[
                 {
                     "x": int(p[0]),
                     "y": int(p[1]),
+                    "prob": float(p[2]) if len(p) > 2 else None,
                     "seconds": float(fixations[i]) if i < len(fixations) else None,
                 }
                 for i, p in enumerate(gaze_points or [])

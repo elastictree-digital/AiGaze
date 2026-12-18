@@ -22,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 from .core import (
+    _calibrated_prob,
     FPDF_AVAILABLE,
     ElasticTreePDF,
     _pdf_brand_header_banner,
@@ -118,6 +119,20 @@ def saliency_from_png(raw: bytes | None) -> np.ndarray | None:
 
 
 # ── Scoring ───────────────────────────────────────────────────
+
+
+def gaze_strength(point: dict[str, Any], sal: np.ndarray | None) -> float | None:
+    """Strength % of a stored gaze point, as get_gaze_sequence reports it."""
+    prob = point.get("prob")
+    if isinstance(prob, (int, float)) and math.isfinite(prob):
+        return float(prob)
+    if sal is None:
+        return None
+    h, w = sal.shape[:2]
+    x = min(max(int(point.get("x", 0)), 0), w - 1)
+    y = min(max(int(point.get("y", 0)), 0), h - 1)
+    local = sal[max(0, y - 8): min(h, y + 9), max(0, x - 8): min(w, x + 9)].flatten()
+    return _calibrated_prob(sal, sal[y, x], local)
 
 
 def _tier(seen: float) -> str:
@@ -483,7 +498,10 @@ def export_compare_pdf(compare: dict[str, Any], images: dict[str, np.ndarray]) -
             ax.tick_params(axis="y", labelsize=8)
             for side in ("top", "right"):
                 ax.spines[side].set_visible(False)
-            ax.legend(fontsize=7, frameon=False, ncol=min(n, 4), loc="upper right")
+            ax.legend(
+                fontsize=7, frameon=False, ncol=min(n, 4),
+                loc="lower center", bbox_to_anchor=(0.5, 1.0),
+            )
             fig.tight_layout()
             chart = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
             chart.close()
@@ -504,19 +522,21 @@ def export_compare_pdf(compare: dict[str, Any], images: dict[str, np.ndarray]) -
     slot_w = (186.0 - gap) / 2.0
     slot_h = 98.0 if n > 2 else 150.0
     y_row = pdf.get_y()
-    for i, v in enumerate(variants):
-        col = i % 2
-        if i and col == 0:
-            y_row += slot_h + 14
-        x_slot = 12 + col * (slot_w + gap)
-        img = images.get(v["id"])
-        pdf.set_xy(x_slot, y_row)
-        pdf.set_font("Helvetica", "B", 9.5)
-        pdf.set_text_color(24, 30, 42)
-        pdf.cell(slot_w, 5, fit(f"#{v['rank']}  {v['name']}", slot_w), ln=0)
-        if img is not None:
-            path = _save_png(img)
-            _pdf_place_image_fit(pdf, path, x_slot, slot_w, y_row + 6, slot_h)
+    for start in range(0, n, 2):
+        row_h = 0.0
+        for col, v in enumerate(variants[start:start + 2]):
+            x_slot = 12 + col * (slot_w + gap)
+            pdf.set_xy(x_slot, y_row)
+            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.set_text_color(24, 30, 42)
+            pdf.cell(slot_w, 5, fit(f"#{v['rank']}  {v['name']}", slot_w), ln=0)
+            img = images.get(v["id"])
+            if img is not None:
+                path = _save_png(img)
+                _, used_h = _pdf_place_image_fit(pdf, path, x_slot, slot_w, y_row + 6, slot_h)
+                row_h = max(row_h, used_h)
+        # Next row starts under the taller image of this row, not a fixed slot.
+        y_row += 6 + max(row_h, 20.0) + 10
 
     # ── Notes ──
     new_page()

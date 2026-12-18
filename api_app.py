@@ -495,17 +495,20 @@ def api_run_pdf(run_id: str, request: Request) -> Response:
             status_code=404, detail="Run overlays incomplete — re-analyse"
         )
     meta = run.get("meta") or {}
+    sal = regions_engine.saliency_from_png(
+        library.read_overlay(run_id, user["email"], "saliency")
+    )
+    # The PDF needs (x, y, strength %) per gaze point. Runs saved from now on
+    # store the strength; for older runs it is recomputed from the saliency
+    # map when one was saved, and otherwise left out of the report.
     gaze_points = [
-        (int(p["x"]), int(p["y"]))
+        (int(p["x"]), int(p["y"]), regions_engine.gaze_strength(p, sal))
         for p in (meta.get("gaze") or [])
         if isinstance(p, dict) and "x" in p and "y" in p
     ]
     aoi_img = None
     aoi_results = None
     regions = library.get_regions(run["creativeId"], user["email"]) or []
-    sal = regions_engine.saliency_from_png(
-        library.read_overlay(run_id, user["email"], "saliency")
-    )
     if regions and sal is not None:
         scored = regions_engine.score_regions(sal, regions)
         if scored:
