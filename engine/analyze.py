@@ -114,6 +114,7 @@ def run_analysis(img_rgb: np.ndarray, *, high_confidence: bool = False) -> dict[
                 {
                     "x": int(p[0]),
                     "y": int(p[1]),
+                    "prob": float(p[2]) if len(p) > 2 else None,
                     "seconds": float(fixations[i]) if i < len(fixations) else None,
                 }
                 for i, p in enumerate(gaze_points or [])
@@ -127,6 +128,10 @@ def run_analysis(img_rgb: np.ndarray, *, high_confidence: bool = False) -> dict[
             "elements": _b64_png(elements_img),
             "balance": _b64_png(balance_img),
         },
+        # Raw attention map (0..1) at the analysed size. Callers save it with the
+        # run so regions can be scored later without re-running the model; it is
+        # never sent to the browser.
+        "_saliency": np.asarray(sal, dtype=np.float32),
         "_pdf_bundle": {
             "original": img_rgb,
             "heatmap": heatmap,
@@ -144,8 +149,8 @@ def build_pdf_from_bundle(bundle: dict[str, Any]) -> bytes | None:
         bundle["heatmap"],
         bundle["hotspot"],
         bundle["gaze"],
-        aoi_img=None,
-        aoi_results=None,
+        aoi_img=bundle.get("aoi_img"),
+        aoi_results=bundle.get("aoi_results"),
         gaze_points=bundle.get("gaze_points"),
         report_meta=bundle.get("report_meta"),
     )

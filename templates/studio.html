@@ -429,7 +429,7 @@
       display: grid; gap: 1rem;
     }
     @media (min-width: 1100px) {
-      .workspace-grid { grid-template-columns: 1fr 220px; align-items: start; }
+      .workspace-grid { grid-template-columns: 1fr 260px; align-items: start; }
     }
     .preview-pane {
       border-radius: 1rem; overflow: hidden;
@@ -529,6 +529,111 @@
     }
     .modal-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
 
+    /* ── Regions (areas of interest) ── */
+    .canvas-wrap { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+    .region-layer {
+      position: absolute; inset: 0; cursor: crosshair; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+    }
+    .region-box {
+      position: absolute; border: 2px solid var(--amber-light);
+      background: #f5c8421a; border-radius: 2px; cursor: move;
+    }
+    .region-box.sel { border-color: var(--teal-bright); background: #5eead41f; box-shadow: 0 0 0 1px #04071899; }
+    .region-box.tier-HIGH { border-color: #f87171; }
+    .region-box.tier-MEDIUM { border-color: var(--amber-light); }
+    .region-box.tier-LOW { border-color: var(--cyan); }
+    .region-box.sel.tier-HIGH, .region-box.sel.tier-MEDIUM, .region-box.sel.tier-LOW { border-color: var(--teal-bright); }
+    .rb-tag {
+      position: absolute; left: -2px; bottom: 100%; margin-bottom: 2px;
+      line-height: 1.2; white-space: nowrap; pointer-events: none;
+      font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 4px;
+      background: #090e2ce6; color: var(--text); border: 1px solid #ffffff22;
+    }
+    .rb-handle {
+      position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px;
+      border-radius: 3px; background: var(--teal-bright); border: 2px solid #090e2c; cursor: nwse-resize;
+    }
+    .region-draft { position: absolute; border: 2px dashed var(--teal-bright); background: #5eead414; pointer-events: none; }
+    .regions-panel {
+      border: 1px solid #ffffff12; border-radius: 0.95rem;
+      background: #ffffff05; padding: 0.75rem; margin-bottom: 0.75rem;
+    }
+    .regions-panel h4 {
+      font-family: var(--mono); font-size: 0.625rem; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--muted); margin: 0 0 0.45rem; font-weight: 600;
+    }
+    .region-item {
+      border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.45rem 0.5rem;
+      margin-bottom: 0.4rem; background: #ffffff04;
+    }
+    .region-item.sel { border-color: #5eead466; background: #2dd4bf0f; }
+    .region-item .row { display: flex; gap: 0.3rem; align-items: center; }
+    .region-item input {
+      flex: 1; min-width: 0; padding: 0.35rem 0.5rem; border-radius: 0.45rem;
+      background: var(--input-bg); border: 1px solid var(--input-border);
+      color: var(--text); font: inherit; font-size: 0.8rem;
+    }
+    .region-item .x {
+      border: 0; background: transparent; color: var(--muted); font-size: 1rem; line-height: 1;
+      padding: 0.2rem 0.35rem; border-radius: 0.35rem;
+    }
+    .region-item .x:hover { color: var(--warn); background: #fb718514; }
+    .region-item .score { font-size: 0.7rem; color: var(--muted); margin-top: 0.3rem; line-height: 1.35; }
+    .region-item .score b { color: var(--amber-light); font-weight: 700; }
+    .tier-pill { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.06em; padding: 0.05rem 0.3rem; border-radius: 4px; margin-left: 0.2rem; }
+    .tier-pill.HIGH { background: #f8717126; color: #fca5a5; }
+    .tier-pill.MEDIUM { background: #f5c84226; color: var(--amber-light); }
+    .tier-pill.LOW { background: #38bdf826; color: #7dd3fc; }
+    .regions-tools { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.45rem 0; align-items: center; }
+    .regions-tools select, .compare-pick select {
+      background: var(--input-bg); border: 1px solid var(--input-border); color: var(--text);
+      border-radius: 0.45rem; padding: 0.3rem 0.4rem; font: inherit; font-size: 0.75rem; max-width: 100%;
+    }
+    .regions-tools label { font-size: 0.72rem; color: var(--muted); display: inline-flex; gap: 0.3rem; align-items: center; }
+    .dirty-note { font-size: 0.7rem; color: var(--amber-light); }
+
+    /* ── Compare ── */
+    .compare-list { max-height: 50vh; overflow: auto; margin: 0.5rem 0; }
+    .compare-pick {
+      display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.45rem;
+      border-radius: 0.55rem; font-size: 0.82rem; color: var(--text-secondary);
+    }
+    .compare-pick:hover { background: #ffffff08; }
+    .compare-pick img { width: 34px; height: 34px; object-fit: cover; border-radius: 5px; border: 1px solid var(--line); background: #000; }
+    .compare-pick .sub { font-size: 0.7rem; color: var(--muted); }
+    .compare-pick.off { opacity: 0.5; }
+    .compare-summary {
+      padding: 0.85rem 1rem; border-radius: 0.85rem; background: #e8a82012;
+      border: 1px solid #e8a82040; color: var(--text); font-weight: 600; font-size: 0.92rem;
+    }
+    .compare-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .compare-card {
+      border: 1px solid #38bdf826; border-radius: 0.95rem; background: #040718;
+      padding: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem;
+    }
+    .compare-card.win { border-color: #e8a82080; box-shadow: 0 0 0 1px #e8a82040; }
+    .compare-card .head { display: flex; gap: 0.5rem; align-items: center; }
+    .rank-badge {
+      width: 1.7rem; height: 1.7rem; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+      font-family: var(--display); font-weight: 800; font-size: 0.85rem;
+      background: #ffffff10; color: var(--text-secondary);
+    }
+    .compare-card.win .rank-badge { background: linear-gradient(135deg, #f5c842, #e8a820); color: #0a1f4a; }
+    .compare-card .name { font-weight: 700; color: var(--text); font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .compare-card .canvas-wrap img { width: 100%; height: auto; border-radius: 0.35rem; }
+    .compare-card .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; font-size: 0.72rem; color: var(--muted); }
+    .compare-card .stats b { display: block; font-family: var(--display); font-size: 1.05rem; color: var(--amber); }
+    .compare-card .cbox { position: absolute; border: 2px solid var(--amber-light); pointer-events: none; }
+    .compare-card .cbox.tier-HIGH { border-color: #f87171; }
+    .compare-card .cbox.tier-LOW { border-color: var(--cyan); }
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .compare-table th, .compare-table td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); text-align: left; }
+    .compare-table th { font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .compare-table td.best { color: var(--amber-light); font-weight: 700; }
+    .compare-table .sub { color: var(--muted); font-size: 0.68rem; font-weight: 400; }
+    .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.85rem; }
+
     @media (prefers-reduced-motion: reduce) {
       .auth-card, .ets-stage, .auth-wrap::before, .auth-wrap::after, .toast { animation: none; }
     }
@@ -621,7 +726,9 @@
           <h2 id="stageTitle">Project library</h2>
           <p id="stageLead">Organize creatives by engagement, run attention analysis, and reopen any saved report.</p>
         </div>
-        <div class="header-actions" id="stageActions"></div>
+        <div class="header-actions" id="stageActions">
+          <button class="et-btn-secondary btn-sm" type="button" id="compareBtn">Compare variants</button>
+        </div>
       </div>
 
       <div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="Upload creative">
@@ -664,19 +771,65 @@
               <div class="segmented" id="tabs" role="tablist"></div>
             </div>
             <div class="preview-body">
-              <img id="preview" alt="Analysis preview" />
+              <div class="canvas-wrap" id="canvasWrap">
+                <img id="preview" alt="Analysis preview" draggable="false" />
+                <div class="region-layer hidden" id="regionLayer" aria-label="Draw regions"></div>
+              </div>
             </div>
           </div>
-          <aside class="runs-panel">
-            <h4>Run history</h4>
-            <div id="runs"></div>
+          <aside>
+            <div class="regions-panel hidden" id="regionsPanel">
+              <h4>Regions</h4>
+              <p class="hint" style="margin:0 0 0.4rem;">Drag on the image to mark the logo, claim, price or pack shot. Drag a box to move it; use its corner to resize.</p>
+              <div class="regions-tools">
+                <label><input type="checkbox" id="regionsOnHeat" /> Show heatmap</label>
+                <select id="copyRegionsFrom" aria-label="Copy regions from another creative"></select>
+              </div>
+              <div id="regionList"></div>
+              <div class="regions-tools">
+                <button class="et-btn-primary btn-sm" type="button" id="saveRegionsBtn">Save regions</button>
+                <span class="dirty-note hidden" id="regionsDirty">Not saved yet</span>
+              </div>
+              <p class="hint hidden" id="regionsReason"></p>
+            </div>
+            <div class="runs-panel">
+              <h4>Run history</h4>
+              <div id="runs"></div>
+            </div>
           </aside>
         </div>
+      </div>
+      <div id="compareView" class="hidden" style="display:flex;flex-direction:column;gap:0.9rem;">
+        <div class="toolbar-compact">
+          <div style="flex:1;min-width:140px;">
+            <div class="section-label" style="color:var(--muted);margin-bottom:0.2rem;">Side-by-side compare</div>
+            <div id="compareTitle" style="font-family:var(--display);font-weight:700;color:var(--text);"></div>
+          </div>
+          <a class="et-btn-primary btn-sm" id="comparePdfBtn" href="#">Download compare PDF</a>
+          <button class="et-btn-ghost btn-sm" type="button" id="closeCompareBtn">Close</button>
+        </div>
+        <div class="compare-summary" id="compareSummary"></div>
+        <div class="compare-grid" id="compareGrid"></div>
+        <div class="table-scroll"><table class="compare-table" id="compareTable"></table></div>
+        <p class="hint" id="compareNote"></p>
       </div>
     </main>
   </div>
 
   <div class="toast hidden" id="toast" role="alert"></div>
+
+  <div class="modal-backdrop hidden" id="compareModal">
+    <div class="modal" role="dialog" aria-labelledby="compareModalTitle" style="max-width:460px;">
+      <h3 id="compareModalTitle">Compare variants</h3>
+      <p class="hint" style="margin-bottom:0.3rem;">Pick 2 to 4 analysed creatives from this project. Give the same element the same region name on each one (for example Logo) so they line up.</p>
+      <div class="compare-list" id="compareList"></div>
+      <p class="error hidden" id="compareError"></p>
+      <div class="modal-actions">
+        <button class="et-btn-ghost" type="button" id="cancelCompareBtn">Cancel</button>
+        <button class="et-btn-primary btn-sm" type="button" id="runCompareBtn">Compare</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-backdrop hidden" id="projectModal">
     <div class="modal" role="dialog" aria-labelledby="modalTitle">
@@ -719,7 +872,9 @@
       ["elements", "Elements"],
       ["balance", "Balance"],
       ["original", "Original"],
+      ["regions", "Regions"],
     ];
+    let currentGetSrc = null;
 
     function detailMsg(data, fallback) {
       if (!data) return fallback;
@@ -876,6 +1031,7 @@
     }
 
     function renderEmpty() {
+      hideCompare();
       $("emptyWorkspace").classList.remove("hidden");
       $("results").classList.add("hidden");
       updateCrumb();
@@ -914,7 +1070,11 @@
     }
 
     async function openCreative(cid, fetchRuns) {
+      if (regionState.dirty && regionState.creativeId && regionState.creativeId !== cid
+          && !confirm("Your region changes are not saved. Leave them?")) return;
+      hideCompare();
       selectedCreativeId = cid;
+      loadRegions(cid);
       const c = (library.creatives || []).find((x) => x.id === cid);
       if (c) {
         selectedProjectId = c.projectId;
@@ -949,9 +1109,17 @@
       } else {
         selectedRunId = null;
         $("meta").innerHTML = "";
-        $("tabs").innerHTML = "";
         $("runs").innerHTML = `<div class="empty-mini" style="padding:0.5rem 0;">No runs yet</div>`;
-        $("preview").src = `/api/creatives/${cid}/image`;
+        // Regions can be drawn before the first analysis; scores appear after it.
+        bindTabs((kind) => (kind === "original" ? `/api/creatives/${cid}/image` : ""));
+        $("tabs").querySelectorAll("[data-tab]").forEach((b) => {
+          if (!["original", "regions"].includes(b.dataset.tab)) b.classList.add("hidden");
+        });
+        if (!["original", "regions"].includes(activeTab)) {
+          activeTab = "original";
+          $("tabs").querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === activeTab));
+          applyTab();
+        }
         $("pdfBtn").classList.add("hidden");
       }
     }
@@ -986,19 +1154,33 @@
     }
 
     function bindTabs(getSrc) {
+      currentGetSrc = getSrc;
       $("tabs").innerHTML = tabs.map(([id, label]) =>
         `<button type="button" role="tab" class="${id === activeTab ? "active" : ""}" data-tab="${id}">${label}</button>`
       ).join("");
       $("tabs").querySelectorAll("[data-tab]").forEach((btn) => {
         btn.addEventListener("click", () => {
           activeTab = btn.dataset.tab;
-          $("preview").src = getSrc(activeTab);
           $("tabs").querySelectorAll("[data-tab]").forEach((b) =>
             b.classList.toggle("active", b.dataset.tab === activeTab)
           );
+          applyTab();
         });
       });
-      $("preview").src = getSrc(activeTab);
+      applyTab();
+    }
+
+    function applyTab() {
+      const inRegions = activeTab === "regions";
+      if (currentGetSrc) {
+        const kind = inRegions ? ($("regionsOnHeat").checked ? "heatmap" : "original") : activeTab;
+        const src = currentGetSrc(kind);
+        if (src) $("preview").src = src;
+        else if (selectedCreativeId) $("preview").src = `/api/creatives/${selectedCreativeId}/image`;
+      }
+      $("regionLayer").classList.toggle("hidden", !inRegions);
+      $("regionsPanel").classList.toggle("hidden", !inRegions);
+      if (inRegions) { renderRegionBoxes(); renderRegionList(); fillCopyFrom(); }
     }
 
     function renderResultsLive(runs) {
@@ -1009,13 +1191,15 @@
         const b64 = result.images?.[kind];
         return b64 ? `data:image/png;base64,${b64}` : "";
       });
-      if (result.pdf_token) {
-        $("pdfBtn").href = `/api/report.pdf?token=${encodeURIComponent(result.pdf_token)}`;
-        $("pdfBtn").classList.remove("hidden");
-      } else if (selectedRunId) {
+      // The saved-run PDF includes regions; the one-shot token PDF does not.
+      if (selectedRunId) {
         $("pdfBtn").href = `/api/runs/${selectedRunId}/report.pdf`;
         $("pdfBtn").classList.remove("hidden");
+      } else if (result.pdf_token) {
+        $("pdfBtn").href = `/api/report.pdf?token=${encodeURIComponent(result.pdf_token)}`;
+        $("pdfBtn").classList.remove("hidden");
       }
+      loadRegionScores();
       $("results").classList.remove("hidden");
       $("emptyWorkspace").classList.add("hidden");
     }
@@ -1030,6 +1214,7 @@
       $("pdfBtn").classList.remove("hidden");
       $("results").classList.remove("hidden");
       $("emptyWorkspace").classList.add("hidden");
+      loadRegionScores();
     }
 
     function setBusy(on, label) {
@@ -1124,6 +1309,382 @@
         setBusy(false);
       }
     }
+
+    // ── Regions (areas of interest) ──
+    const PRESET_LABELS = ["Logo", "Brand name", "Claim", "Price", "Pack shot", "Call to action"];
+    const MAX_REGIONS = 12;
+    const regionState = { creativeId: null, items: [], scores: {}, dirty: false, sel: -1, reason: "" };
+    let regionDrag = null;
+
+    function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+    function regionKey(label) { return String(label || "").trim().toLowerCase(); }
+
+    function setRegionsDirty(on) {
+      regionState.dirty = on;
+      $("regionsDirty").classList.toggle("hidden", !on);
+    }
+
+    async function loadRegions(cid) {
+      regionState.creativeId = cid;
+      regionState.items = [];
+      regionState.scores = {};
+      regionState.sel = -1;
+      regionState.reason = "";
+      setRegionsDirty(false);
+      try {
+        const data = await api(`/api/creatives/${cid}/regions`);
+        if (regionState.creativeId !== cid) return;
+        regionState.items = (data.regions || []).map((r) => ({ ...r }));
+      } catch (err) {
+        toast(err.message);
+      }
+      if (activeTab === "regions") { renderRegionBoxes(); renderRegionList(); }
+    }
+
+    async function loadRegionScores() {
+      const cid = selectedCreativeId;
+      const rid = selectedRunId;
+      regionState.scores = {};
+      regionState.reason = rid ? "" : "Analyse this creative to see how much attention each region gets.";
+      if (rid) {
+        try {
+          const data = await api(`/api/runs/${rid}/regions`);
+          if (selectedRunId !== rid || selectedCreativeId !== cid) return;
+          if (data.available) {
+            for (const r of data.regions || []) regionState.scores[regionKey(r.label)] = r;
+          } else {
+            regionState.reason = data.reason || "";
+          }
+        } catch (err) {
+          regionState.reason = err.message;
+        }
+      }
+      if (activeTab === "regions") { renderRegionBoxes(); renderRegionList(); }
+    }
+
+    function scoreFor(item) {
+      if (regionState.dirty) return null;
+      return regionState.scores[regionKey(item.label)] || null;
+    }
+
+    function nextRegionLabel() {
+      const used = new Set(regionState.items.map((r) => regionKey(r.label)));
+      const preset = PRESET_LABELS.find((l) => !used.has(regionKey(l)));
+      if (preset) return preset;
+      let n = regionState.items.length + 1;
+      while (used.has(regionKey(`Region ${n}`))) n += 1;
+      return `Region ${n}`;
+    }
+
+    function renderRegionBoxes(draft) {
+      const layer = $("regionLayer");
+      const boxes = regionState.items.map((r, i) => {
+        const sc = scoreFor(r);
+        const tag = sc ? `${escapeHtml(r.label)} · ${sc.share.toFixed(0)}%` : escapeHtml(r.label);
+        const tier = sc ? `tier-${sc.tier}` : "";
+        return `<div class="region-box ${tier} ${i === regionState.sel ? "sel" : ""}" data-ri="${i}"
+          style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;">
+          <span class="rb-tag">${tag}</span><span class="rb-handle" data-rh="${i}"></span></div>`;
+      });
+      if (draft) {
+        boxes.push(`<div class="region-draft" style="left:${draft.x * 100}%;top:${draft.y * 100}%;width:${draft.w * 100}%;height:${draft.h * 100}%;"></div>`);
+      }
+      layer.innerHTML = boxes.join("");
+    }
+
+    function renderRegionList() {
+      const list = $("regionList");
+      if (!regionState.items.length) {
+        list.innerHTML = `<div class="empty-mini" style="padding:0.6rem 0;">No regions yet</div>`;
+      } else {
+        list.innerHTML = regionState.items.map((r, i) => {
+          const sc = scoreFor(r);
+          const score = sc
+            ? `Attention share <b>${sc.share.toFixed(1)}%</b> · Seen ${sc.seen.toFixed(0)}%<span class="tier-pill ${sc.tier}">${sc.tier}</span><br>Share vs size ${sc.index} · covers ${sc.area.toFixed(1)}% of the image`
+            : (regionState.dirty ? "Save to score this region" : "");
+          return `<div class="region-item ${i === regionState.sel ? "sel" : ""}" data-ri="${i}">
+            <div class="row">
+              <input type="text" maxlength="40" data-rl="${i}" aria-label="Region name" />
+              <button type="button" class="x" data-rx="${i}" title="Remove region" aria-label="Remove region">×</button>
+            </div>
+            ${score ? `<div class="score">${score}</div>` : ""}
+          </div>`;
+        }).join("");
+        list.querySelectorAll("[data-rl]").forEach((inp) => {
+          const i = Number(inp.dataset.rl);
+          inp.value = regionState.items[i].label;
+          inp.addEventListener("focus", () => selectRegion(i, false));
+          inp.addEventListener("input", () => {
+            regionState.items[i].label = inp.value;
+            setRegionsDirty(true);
+            renderRegionBoxes();
+          });
+          inp.addEventListener("change", () => renderRegionList());
+        });
+        list.querySelectorAll("[data-rx]").forEach((btn) => {
+          btn.addEventListener("click", () => removeRegion(Number(btn.dataset.rx)));
+        });
+      }
+      const reason = regionState.reason;
+      $("regionsReason").textContent = reason;
+      $("regionsReason").classList.toggle("hidden", !reason || !regionState.items.length);
+    }
+
+    function selectRegion(i, focusInput) {
+      regionState.sel = i;
+      renderRegionBoxes();
+      document.querySelectorAll("#regionList .region-item").forEach((el) =>
+        el.classList.toggle("sel", Number(el.dataset.ri) === i)
+      );
+      if (focusInput) {
+        const inp = document.querySelector(`#regionList [data-rl="${i}"]`);
+        if (inp) { inp.focus(); inp.select(); }
+      }
+    }
+
+    function removeRegion(i) {
+      regionState.items.splice(i, 1);
+      regionState.sel = -1;
+      setRegionsDirty(true);
+      renderRegionBoxes();
+      renderRegionList();
+    }
+
+    function layerPoint(e) {
+      const rect = $("regionLayer").getBoundingClientRect();
+      return {
+        x: clamp01((e.clientX - rect.left) / Math.max(rect.width, 1)),
+        y: clamp01((e.clientY - rect.top) / Math.max(rect.height, 1)),
+      };
+    }
+
+    $("regionLayer").addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const pt = layerPoint(e);
+      const handle = e.target.closest("[data-rh]");
+      const box = e.target.closest("[data-ri]");
+      if (handle) {
+        const i = Number(handle.dataset.rh);
+        regionDrag = { mode: "resize", i, start: pt, orig: { ...regionState.items[i] } };
+        selectRegion(i, false);
+      } else if (box) {
+        const i = Number(box.dataset.ri);
+        regionDrag = { mode: "move", i, start: pt, orig: { ...regionState.items[i] } };
+        selectRegion(i, false);
+      } else {
+        if (regionState.items.length >= MAX_REGIONS) { toast(`Up to ${MAX_REGIONS} regions per creative.`); return; }
+        regionDrag = { mode: "draw", start: pt };
+      }
+      $("regionLayer").setPointerCapture(e.pointerId);
+    });
+    $("regionLayer").addEventListener("pointermove", (e) => {
+      if (!regionDrag) return;
+      const pt = layerPoint(e);
+      const d = regionDrag;
+      if (d.mode === "draw") {
+        d.box = {
+          x: Math.min(d.start.x, pt.x), y: Math.min(d.start.y, pt.y),
+          w: Math.abs(pt.x - d.start.x), h: Math.abs(pt.y - d.start.y),
+        };
+        renderRegionBoxes(d.box);
+        return;
+      }
+      const r = regionState.items[d.i];
+      const dx = pt.x - d.start.x;
+      const dy = pt.y - d.start.y;
+      if (d.mode === "move") {
+        r.x = clamp01(Math.min(d.orig.x + dx, 1 - d.orig.w));
+        r.y = clamp01(Math.min(d.orig.y + dy, 1 - d.orig.h));
+      } else {
+        r.w = Math.max(0.01, Math.min(d.orig.w + dx, 1 - d.orig.x));
+        r.h = Math.max(0.01, Math.min(d.orig.h + dy, 1 - d.orig.y));
+      }
+      d.changed = true;
+      renderRegionBoxes();
+    });
+    function endRegionDrag() {
+      const d = regionDrag;
+      regionDrag = null;
+      if (!d) return;
+      if (d.mode === "draw") {
+        if (d.box && d.box.w >= 0.01 && d.box.h >= 0.01) {
+          regionState.items.push({ label: nextRegionLabel(), ...d.box });
+          setRegionsDirty(true);
+          renderRegionList();
+          selectRegion(regionState.items.length - 1, true);
+        } else {
+          renderRegionBoxes();
+        }
+      } else if (d.changed) {
+        setRegionsDirty(true);
+        renderRegionList();
+        selectRegion(d.i, false);
+      }
+    }
+    $("regionLayer").addEventListener("pointerup", endRegionDrag);
+    $("regionLayer").addEventListener("pointercancel", endRegionDrag);
+    document.addEventListener("keydown", (e) => {
+      if (activeTab !== "regions" || regionState.sel < 0) return;
+      if (e.target.closest && e.target.closest("input, textarea, select")) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeRegion(regionState.sel); }
+    });
+
+    $("regionsOnHeat").addEventListener("change", applyTab);
+
+    $("saveRegionsBtn").addEventListener("click", async () => {
+      const cid = selectedCreativeId;
+      if (!cid) return;
+      const payload = regionState.items.map((r) => ({ label: r.label.trim(), x: r.x, y: r.y, w: r.w, h: r.h }));
+      try {
+        const data = await api(`/api/creatives/${cid}/regions`, {
+          method: "PUT", body: JSON.stringify({ regions: payload }),
+        });
+        if (selectedCreativeId !== cid) return;
+        regionState.items = (data.regions || []).map((r) => ({ ...r }));
+        setRegionsDirty(false);
+        await loadRegionScores();
+        renderRegionBoxes();
+        renderRegionList();
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+
+    function fillCopyFrom() {
+      const sel = $("copyRegionsFrom");
+      const c = (library.creatives || []).find((x) => x.id === selectedCreativeId);
+      const others = c ? creativesForProject(c.projectId).filter((x) => x.id !== c.id) : [];
+      sel.innerHTML = `<option value="">Copy regions from…</option>` +
+        others.map((o) => `<option value="${o.id}">${escapeHtml(o.name)}</option>`).join("");
+      sel.classList.toggle("hidden", !others.length);
+    }
+    $("copyRegionsFrom").addEventListener("change", async () => {
+      const src = $("copyRegionsFrom").value;
+      $("copyRegionsFrom").value = "";
+      if (!src) return;
+      try {
+        const data = await api(`/api/creatives/${src}/regions`);
+        const regs = data.regions || [];
+        if (!regs.length) { toast("That creative has no saved regions."); return; }
+        if (regionState.items.length && !confirm("Replace the regions on this creative?")) return;
+        regionState.items = regs.map((r) => ({ label: r.label, x: r.x, y: r.y, w: r.w, h: r.h }));
+        regionState.sel = -1;
+        setRegionsDirty(true);
+        renderRegionBoxes();
+        renderRegionList();
+        toast("Copied. Move the boxes to fit this creative, then save.");
+      } catch (err) { toast(err.message); }
+    });
+
+    // ── Side-by-side compare ──
+    let lastCompareIds = [];
+
+    function hideCompare() {
+      $("compareView").classList.add("hidden");
+    }
+
+    function openCompareModal() {
+      if (regionState.dirty && !confirm("Your region changes are not saved. Compare without them?")) return;
+      const pid = selectedProjectId;
+      if (!pid) { toast("Select a project first."); return; }
+      const items = creativesForProject(pid);
+      const preset = new Set(lastCompareIds.length ? lastCompareIds : (selectedCreativeId ? [selectedCreativeId] : []));
+      $("compareList").innerHTML = items.length ? items.map((c) => {
+        const ready = !!c.latestRunId;
+        return `<label class="compare-pick ${ready ? "" : "off"}">
+          <input type="checkbox" value="${c.id}" ${ready ? "" : "disabled"} ${ready && preset.has(c.id) ? "checked" : ""} />
+          <img src="/api/creatives/${c.id}/image" alt="" loading="lazy" />
+          <span><span>${escapeHtml(c.name)}</span><br><span class="sub">${ready ? `${c.width}×${c.height}` : "Not analysed yet"}</span></span>
+        </label>`;
+      }).join("") : `<div class="empty-mini">No creatives in this project yet</div>`;
+      $("compareError").classList.add("hidden");
+      $("compareModal").classList.remove("hidden");
+    }
+
+    async function runCompare(ids) {
+      $("compareError").classList.add("hidden");
+      if (ids.length < 2 || ids.length > 4) {
+        $("compareError").textContent = "Pick 2 to 4 creatives.";
+        $("compareError").classList.remove("hidden");
+        return;
+      }
+      $("runCompareBtn").disabled = true;
+      try {
+        const data = await api("/api/compare", { method: "POST", body: JSON.stringify({ creativeIds: ids }) });
+        lastCompareIds = ids;
+        $("compareModal").classList.add("hidden");
+        renderCompare(data, ids);
+      } catch (err) {
+        $("compareError").textContent = err.message;
+        $("compareError").classList.remove("hidden");
+      } finally {
+        $("runCompareBtn").disabled = false;
+      }
+    }
+
+    function renderCompare(data, ids) {
+      const variants = data.variants || [];
+      $("emptyWorkspace").classList.add("hidden");
+      $("results").classList.add("hidden");
+      $("compareView").classList.remove("hidden");
+      $("compareTitle").textContent = variants.map((v) => v.name).join("  vs  ");
+      $("compareSummary").textContent = data.summary || "";
+      $("comparePdfBtn").href = `/api/compare/report.pdf?ids=${encodeURIComponent(ids.join(","))}`;
+      $("compareGrid").innerHTML = variants.map((v) => {
+        const boxes = (v.regions || []).map((r) =>
+          `<div class="cbox tier-${r.tier}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.w * 100}%;height:${r.h * 100}%;" title="${escapeHtml(r.label)}: ${r.share.toFixed(1)}%"></div>`
+        ).join("");
+        const key = v.keyShare != null ? `${v.keyShare.toFixed(1)}%` : "—";
+        const clarity = v.clarity != null ? Math.round(v.clarity) : "—";
+        return `<div class="compare-card ${v.id === data.winnerId && !data.closeCall ? "win" : ""}">
+          <div class="head"><span class="rank-badge">${v.rank}</span><span class="name" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</span></div>
+          <div class="canvas-wrap"><img src="/api/runs/${v.runId}/overlays/heatmap" alt="Heatmap for ${escapeHtml(v.name)}" />${boxes}</div>
+          <div class="stats">
+            <div>Key regions share<b>${key}</b></div>
+            <div>Clarity<b>${clarity}</b></div>
+          </div>
+          <div class="hint" style="margin:0;">Strongest region: ${escapeHtml(v.strongest || "none marked")}</div>
+        </div>`;
+      }).join("");
+      const rows = data.regions || [];
+      if (rows.length) {
+        $("compareTable").innerHTML = `<thead><tr><th>Region</th>${variants.map((v) => `<th>${escapeHtml(v.name)}</th>`).join("")}</tr></thead>
+          <tbody>${rows.map((row) => `<tr><td>${escapeHtml(row.label)}${row.inAll ? "" : ' <span class="sub">*</span>'}</td>${
+            variants.map((v) => {
+              const val = (row.valuesById || {})[v.id];
+              if (!val) return `<td class="sub">—</td>`;
+              const best = (row.best || []).includes(v.id);
+              return `<td class="${best ? "best" : ""}">${val.share.toFixed(1)}% <span class="sub">seen ${val.seen.toFixed(0)}%</span></td>`;
+            }).join("")
+          }</tr>`).join("")}</tbody>`;
+        $("compareTable").parentElement.classList.remove("hidden");
+      } else {
+        $("compareTable").innerHTML = "";
+        $("compareTable").parentElement.classList.add("hidden");
+      }
+      const notes = [];
+      if (rows.some((r) => !r.inAll)) notes.push("* Not marked on every variant, so not used in the ranking.");
+      if (!rows.length) notes.push("No regions are marked on these creatives yet. Open each one, use the Regions tab, and give the same element the same name.");
+      notes.push("Attention share is the part of all predicted attention that falls inside a region.");
+      $("compareNote").textContent = notes.join(" ");
+    }
+
+    $("cancelCompareBtn").addEventListener("click", () => $("compareModal").classList.add("hidden"));
+    $("runCompareBtn").addEventListener("click", () => {
+      const ids = [...document.querySelectorAll("#compareList input:checked")].map((i) => i.value);
+      runCompare(ids);
+    });
+    $("compareList").addEventListener("change", (e) => {
+      const checked = document.querySelectorAll("#compareList input:checked");
+      if (checked.length > 4 && e.target.checked) { e.target.checked = false; toast("Up to 4 variants."); }
+    });
+    $("compareBtn").addEventListener("click", openCompareModal);
+    $("closeCompareBtn").addEventListener("click", () => {
+      hideCompare();
+      if (selectedCreativeId) openCreative(selectedCreativeId, true);
+      else renderEmpty();
+    });
 
     // Auth
     document.querySelectorAll("[data-auth]").forEach((btn) => {
