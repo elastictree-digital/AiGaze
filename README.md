@@ -60,6 +60,12 @@ railway domain
 
 Start command binds FastAPI studio to `$PORT`. Point Elastic Tree “Launch Studio” and `NEXT_PUBLIC_AI_GAZE_STUDIO_URL` at the Railway domain.
 
+## Regions and side-by-side compare
+
+- **Regions tab:** draw boxes on a creative (logo, claim, price, pack shot and so on), name them and save. Each saved run scores every region: attention share (part of all predicted attention inside the box), seen %, peak % and share vs size (100 = as much attention as its size would suggest). The run PDF adds a region section.
+- **Compare variants:** pick 2 to 4 analysed creatives in a project. Regions with the same name are matched across variants, and the variant whose shared regions take the most attention ranks first (clarity breaks ties, or ranks alone when no region is shared). Download the compare as a PDF.
+- Each analysis now stores its saliency map as an extra overlay, so regions are scored without running the model again. Runs made before this change need one re-analysis.
+
 ## Branding (same pattern as Ethos+)
 
 - **Header:** AI Gaze™ product logo

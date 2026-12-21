@@ -1011,7 +1011,10 @@ def estimate_fixation_seconds(gaze_points, total_seconds=3.0):
     if not gaze_points:
         return []
 
-    probs = np.array([max(float(p[2]), 1.0) for p in gaze_points], dtype=np.float32)
+    probs = np.array(
+        [max(float(p[2]) if len(p) > 2 and p[2] is not None else 50.0, 1.0) for p in gaze_points],
+        dtype=np.float32,
+    )
     ranks = np.arange(len(gaze_points), dtype=np.float32)
     rank_decay = np.exp(-0.35 * ranks)
     weights = probs * rank_decay
@@ -1599,9 +1602,13 @@ def _pdf_summarize_findings(meta, gaze_points):
         bullets.append("Clarity is on the lower side; attention may feel busy or fragmented on first glance.")
 
     if gaze_points:
-        gx, gy, gp = gaze_points[0]
-        tier1 = "high" if gp >= 70 else "medium" if gp >= 40 else "low"
-        bullets.append(f"The predicted first fixation is near ({gx}, {gy}) with roughly {gp:.0f}% relative salience ({tier1}).")
+        gx, gy = gaze_points[0][0], gaze_points[0][1]
+        gp = gaze_points[0][2] if len(gaze_points[0]) > 2 else None
+        if gp is None:
+            bullets.append(f"The predicted first fixation is near ({gx}, {gy}).")
+        else:
+            tier1 = "high" if gp >= 70 else "medium" if gp >= 40 else "low"
+            bullets.append(f"The predicted first fixation is near ({gx}, {gy}) with roughly {gp:.0f}% relative salience ({tier1}).")
 
     if dist >= 42:
         bullets.append(
@@ -1897,10 +1904,15 @@ def export_pdf(
     _pdf_note_box(pdf, "gaze")
     fix_secs = estimate_fixation_seconds(gaze_points, total_seconds=3.0)
     seq_lines = []
-    for i, (gx, gy, prob) in enumerate(gaze_points):
-        tier = "HIGH" if prob >= 70 else "MEDIUM" if prob >= 40 else "LOW"
+    for i, pt in enumerate(gaze_points):
+        gx, gy = pt[0], pt[1]
+        prob = pt[2] if len(pt) > 2 else None
         sec = fix_secs[i] if i < len(fix_secs) else 0.0
-        seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {prob:.0f}% ({tier})  |  {sec:.2f}s dwell")
+        if prob is None:
+            seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {sec:.2f}s dwell")
+        else:
+            tier = "HIGH" if prob >= 70 else "MEDIUM" if prob >= 40 else "LOW"
+            seq_lines.append(f"Point {i+1}: ({gx}, {gy})  |  {prob:.0f}% ({tier})  |  {sec:.2f}s dwell")
     body("Top fixation points in a 3-second window (pixels, origin top-left):\n" + "\n".join(seq_lines))
     bordered_image_row(gaze_p, pdf.get_y(), 186, max_h_mm=100)
 
@@ -1967,21 +1979,29 @@ def export_pdf(
         pdf.set_font("Helvetica", "B", 9)
         pdf.set_fill_color(240, 243, 250)
         pdf.set_text_color(45, 55, 72)
-        pdf.cell(30, 6.5, "Region", border=1, fill=True)
-        pdf.cell(26, 6.5, "Seen %", border=1, fill=True)
+        pdf.cell(54, 6.5, "Region", border=1, fill=True)
+        pdf.cell(24, 6.5, "Seen %", border=1, fill=True)
         pdf.cell(24, 6.5, "Peak %", border=1, fill=True)
-        pdf.cell(30, 6.5, "Tier", border=1, fill=True)
-        pdf.cell(95, 6.5, "Coordinates (x1,y1,x2,y2)", border=1, fill=True, ln=True)
+        pdf.cell(30, 6.5, "Attention share", border=1, fill=True)
+        pdf.cell(24, 6.5, "Tier", border=1, fill=True)
+        pdf.cell(30, 6.5, "Share vs size", border=1, fill=True, ln=True)
         pdf.set_font("Helvetica", "", 9)
         for r in aoi_results:
             tier = "HIGH" if r["prob"] >= 70 else "MEDIUM" if r["prob"] >= 40 else "LOW"
-            coords = ",".join(map(str, r["box"]))
+            label = str(r["label"])
+            name = f"Region {label}" if len(label) == 1 else label
+            name = _pdf_safe(name)
+            while len(name) > 3 and pdf.get_string_width(name) > 52:
+                name = name[:-2] + "."
+            share = r.get("share")
+            index = r.get("index")
             pdf.set_x(12)
-            pdf.cell(30, 6, f"Region {r['label']}", border=1)
-            pdf.cell(26, 6, f"{r['prob']:.1f}%", border=1)
+            pdf.cell(54, 6, name, border=1)
+            pdf.cell(24, 6, f"{r['prob']:.1f}%", border=1)
             pdf.cell(24, 6, f"{r['peak']:.1f}%", border=1)
-            pdf.cell(30, 6, tier, border=1)
-            pdf.cell(95, 6, coords, border=1, ln=True)
+            pdf.cell(30, 6, f"{share:.1f}%" if isinstance(share, (int, float)) else "-", border=1)
+            pdf.cell(24, 6, tier, border=1)
+            pdf.cell(30, 6, str(index) if isinstance(index, (int, float)) else "-", border=1, ln=True)
         bordered_image_row(aoi_p, pdf.get_y(), 186, max_h_mm=88)
 
     out = pdf.output(dest="S")
@@ -2074,8 +2094,10 @@ _ANALYSIS_NOTES = {
     },
     "aoi": {
         "how": (
-            "Each user-drawn box gets a Seen % (probability a viewer's gaze passes through it) "
-            "and a Peak % (highest salience inside it). Tier is HIGH / MEDIUM / LOW."
+            "Each user-drawn box gets a Seen % (probability a viewer's gaze passes through it), "
+            "a Peak % (highest salience inside it) and an Attention share (part of all predicted "
+            "attention that falls inside it). Share vs size of 100 means attention in line with the "
+            "box's size. Tier is HIGH / MEDIUM / LOW."
         ),
         "good": "Priority zones — logo, CTA, price — score HIGH or at least MEDIUM.",
         "needs_work": (
