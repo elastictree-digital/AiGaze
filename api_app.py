@@ -201,13 +201,6 @@ def studio_page(request: Request) -> HTMLResponse:
             html = html.replace("{{SSO_ERROR}}", str(exc))
             return HTMLResponse(html)
 
-    access = request.query_params.get("access") or ""
-    if access and access == auth.shared_admin_password():
-        request.session["email"] = auth.SHARED_ADMIN_EMAIL
-        request.session["user_id"] = "shared-admin"
-        request.session["admin"] = True
-        return RedirectResponse(url="/studio", status_code=303)
-
     path = TEMPLATES / "studio.html"
     html = path.read_text(encoding="utf-8")
     html = html.replace("{{SSO_ERROR}}", "")
